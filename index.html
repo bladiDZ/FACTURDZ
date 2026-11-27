@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FacturDZ prototype</title>
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--tx:#14201a;--mut:#667570;--pri:#0b7a43;--ptx:#fff;--bd:#e0e6e2;--red:#c62828;--rbg:#fdecea;--grn:#1b7f4b;--gbg:#e6f4ea;--amb:#8a5a00;--abg:#fff3d6;--blu:#1f5fa8;--bbg:#e8f0fb;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1512;--card:#18211c;--tx:#eaf1ec;--mut:#9aa9a0;--pri:#2fb36b;--ptx:#05150c;--bd:#2a3730;--red:#ff8a80;--rbg:#3a1c1a;--grn:#6fdc9f;--gbg:#17301f;--amb:#ffd180;--abg:#352a10;--blu:#8ab8f0;--bbg:#172636;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1512;--card:#18211c;--tx:#eaf1ec;--mut:#9aa9a0;--pri:#2fb36b;--ptx:#05150c;--bd:#2a3730;--red:#ff8a80;--rbg:#3a1c1a;--grn:#6fdc9f;--gbg:#17301f;--amb:#ffd180;--abg:#352a10;--blu:#8ab8f0;--bbg:#172636;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:480px;margin:0 auto;padding:16px 16px 96px}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:20px 0 8px}
+.sub{color:var(--mut);font-size:13px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px}
+.stat b{display:block;font-size:17px;margin-top:2px}
+.stat span{font-size:12px;color:var(--mut)}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px}
+.red{background:var(--rbg);color:var(--red)}.grn{background:var(--gbg);color:var(--grn)}.amb{background:var(--abg);color:var(--amb)}.blu{background:var(--bbg);color:var(--blu)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer}
+.item small{color:var(--mut)}
+.r{text-align:right}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--card);color:var(--tx);border:1px solid var(--bd);text-decoration:none;display:inline-block;text-align:center}
+.pri{background:var(--pri);color:var(--ptx);border-color:var(--pri)}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 4px 14px rgba(0,0,0,.25);padding:14px 22px;border-radius:99px}
+input,select,textarea{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+.row{display:grid;grid-template-columns:1fr 110px;gap:8px;margin-bottom:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg .on{background:var(--pri);color:var(--ptx);border-color:var(--pri)}
+.paper{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px}
+.paper table{width:100%;border-collapse:collapse;margin:10px 0}
+.paper td{padding:6px 0;border-bottom:1px dashed var(--bd)}
+.paper td:last-child{text-align:right}
+.tot{display:flex;justify-content:space-between;padding:3px 0}
+.acts{display:grid;gap:8px;margin-top:12px}
+.ai{background:var(--bbg);border-radius:14px;padding:12px}
+.err{color:var(--red);font-size:13px;margin-top:6px}
+@media print{body *{visibility:hidden}.paper,.paper *{visibility:visible}.paper{position:absolute;left:0;top:0;width:100%;border:0}}
+.link{background:none;border:0;color:var(--mut);font-weight:400;text-decoration:underline;padding:8px}
+</style></head><body><div id="app"></div>
+<script>
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g,' ')+' DZD';
+const day=o=>{const d=new Date();d.setDate(d.getDate()+o);return d.toISOString().slice(0,10)};
+const total=i=>i.items.reduce((s,x)=>s+x.a,0),paid=i=>i.pay.reduce((s,x)=>s+x,0),bal=i=>total(i)-paid(i);
+const no=n=>'#'+String(n).padStart(4,'0');
+let S={inv:[],n:15,view:'home',id:null,type:'invoice',rows:2,err:''};
+function seed(){S.n=15;S.inv=[
+{id:14,type:'quote',client:'Amine — Wedding album',phone:'0555 12 34 56',items:[{d:'Album design',a:30000}],pay:[],date:day(-1),due:day(13)},
+{id:13,type:'invoice',client:'Sara — Photo shoot',phone:'0661 22 33 44',items:[{d:'Studio photo shoot',a:45000}],pay:[45000],date:day(-9),due:day(-2)},
+{id:12,type:'invoice',client:'Karim — Cafe El Bahdja',phone:'0770 98 76 54',items:[{d:'Logo design',a:20000},{d:'Social media menu',a:10000}],pay:[15000],date:day(-12),due:day(-3)},
+{id:11,type:'invoice',client:'Yacine — Screen repair',phone:'0550 11 22 33',items:[{d:'Phone screen replacement',a:12000}],pay:[],date:day(-4),due:day(3)}]}
+function load(){try{const r=JSON.parse(localStorage.getItem('facturdz'));if(r&&r.inv){S.inv=r.inv;S.n=r.n;return}}catch(e){}seed()}
+function save(){try{localStorage.setItem('facturdz',JSON.stringify({inv:S.inv,n:S.n}))}catch(e){}}
+function status(i){if(i.type==='quote')return['Quote sent','blu'];if(bal(i)<=0)return['Paid','grn'];if(i.due<day(0))return['Late','red'];return[paid(i)>0?'Part paid':'Unpaid','amb']}
+const badge=i=>{const[t,c]=status(i);return`<span class="badge ${c}">${t}</span>`};
+function wa(phone,msg){let p=String(phone).replace(/\D/g,'');if(p.startsWith('0'))p='213'+p.slice(1);return`https://wa.me/${p}?text=${encodeURIComponent(msg)}`}
+function go(v,id){S.view=v;S.id=id||null;S.err='';render();window.scrollTo(0,0)}
+function render(){const a=document.getElementById('app');if(!unlocked){a.innerHTML=lockView();return}a.innerHTML=S.view==='home'?home():S.view==='new'?form():S.view==='set'?settings():detail()}
+function home(){
+const inv=S.inv.filter(i=>i.type==='invoice'),q=S.inv.filter(i=>i.type==='quote');
+const p=inv.reduce((s,i)=>s+paid(i),0),u=inv.reduce((s,i)=>s+Math.max(0,bal(i)),0),late=inv.filter(i=>bal(i)>0&&i.due<day(0)).length;
+const qs=q.reduce((s,i)=>s+total(i),0);
+const list=[...S.inv].sort((a,b)=>b.id-a.id).map(i=>`<div class="item" onclick="go('detail',${i.id})"><div><b>${esc(i.client)}</b><br><small>${no(i.id)} · ${i.type==='quote'?'Quote':'Invoice'}</small></div><div class="r">${fmt(i.type==='quote'?total(i):bal(i)>0?bal(i):total(i))}<br>${badge(i)}</div></div>`).join('');
+return`<div class="top"><div><h1>FacturDZ</h1><div class="sub">Works offline · saved on this device</div></div></div>
+<div class="stats"><div class="stat"><span>Paid</span><b>${fmt(p)}</b></div><div class="stat"><span>Waiting</span><b>${fmt(u)}</b>${late?`<span class="badge red">${late} late</span>`:''}</div><div class="stat"><span>Quotes sent</span><b>${fmt(qs)}</b></div></div>
+<h2>Clients</h2>${list||'<p class="sub">Nothing yet. Tap + New.</p>'}
+<div style="text-align:center"><button class="link" onclick="go('set')">Settings &amp; backup</button><button class="link" onclick="lock()">Lock app</button></div>
+<button class="btn pri fab" onclick="S.type='invoice';S.rows=2;go('new')">+ New invoice / quote</button>`}
+function form(){
+let rows='';for(let i=0;i<S.rows;i++)rows+=`<div class="row"><input class="d" placeholder="What are you charging for?"><input class="a" type="number" inputmode="numeric" placeholder="DZD"></div>`;
+return`<div class="top"><button onclick="go('home')">← Back</button><b>New</b><span></span></div>
+<div class="ai"><b>AI quick add</b> <span class="sub">(simulated here)</span><br><input id="q" placeholder="Karim cafe, logo 20k and menu 10k, paid half" style="margin:8px 0"><button onclick="quick()">Fill it in</button></div>
+<label>Type</label><div class="seg"><button id="t1" class="${S.type==='invoice'?'on':''}" onclick="S.type='invoice';sync()">Invoice</button><button id="t2" class="${S.type==='quote'?'on':''}" onclick="S.type='quote';sync()">Quote</button></div>
+<label>Client name</label><input id="c" list="cl" onchange="pick(this.value)" placeholder="Karim — Cafe El Bahdja"><datalist id="cl">${S.inv.map(i=>`<option value="${esc(i.client)}">`).join('')}</datalist>
+<label>Phone (for WhatsApp)</label><input id="ph" inputmode="tel" placeholder="0770 12 34 56">
+<label>Items</label><div id="rows">${rows}</div><button onclick="addRow()">+ Add item</button>
+<label>Already paid (DZD, optional)</label><input id="pd" type="number" inputmode="numeric" placeholder="0">
+<label>Due in</label><select id="du"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select>
+<div class="err">${esc(S.err)}</div>
+<div class="acts"><button class="btn pri" onclick="create()">Save</button></div>`}
+function sync(){document.getElementById('t1').className=S.type==='invoice'?'on':'';document.getElementById('t2').className=S.type==='quote'?'on':''}
+function addRow(){const d=document.createElement('div');d.className='row';d.innerHTML='<input class="d" placeholder="Item"><input class="a" type="number" inputmode="numeric" placeholder="DZD">';document.getElementById('rows').appendChild(d);S.rows++}
+function quick(){
+const t=document.getElementById('q').value.trim();if(!t)return;
+const parts=t.split(',');document.getElementById('c').value=parts[0].trim();
+let rest=parts.slice(1).join(',');const pm=rest.match(/paid\s+(half|\d+(?:\.\d+)?\s*k?)/i);rest=rest.split(/paid/i)[0];
+const items=[...rest.matchAll(/([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]*?)\s*(\d+(?:\.\d+)?)\s*(k)?(?![A-Za-z])/g)].map(m=>({d:m[1].replace(/^\s*(and|et)\s+/i,'').trim(),a:Math.round(parseFloat(m[2])*(m[3]?1000:1))}));
+const box=document.getElementById('rows');box.innerHTML='';S.rows=0;
+(items.length?items:[{d:'',a:''}]).forEach(it=>{addRow();const r=box.lastChild;r.children[0].value=it.d?it.d[0].toUpperCase()+it.d.slice(1):'';r.children[1].value=it.a})
+const tot=items.reduce((s,x)=>s+x.a,0);
+if(pm){const v=/half/i.test(pm[1])?tot/2:parseFloat(pm[1])*(/k/i.test(pm[1])?1000:1);document.getElementById('pd').value=Math.round(v)}}
+function create(){
+const c=document.getElementById('c').value.trim(),ph=document.getElementById('ph').value.trim();
+const items=[...document.querySelectorAll('#rows .row')].map(r=>({d:r.children[0].value.trim(),a:parseFloat(r.children[1].value)})).filter(x=>x.d&&x.a>0);
+if(!c||!items.length){S.err='Add a client name and at least one item with a price.';document.querySelector('.err').textContent=S.err;return}
+const pd=parseFloat(document.getElementById('pd').value)||0;
+const inv={id:S.n++,type:S.type,client:c,phone:ph,items,pay:pd>0&&S.type==='invoice'?[pd]:[],date:day(0),due:day(parseInt(document.getElementById('du').value))};
+S.inv.push(inv);save();go('detail',inv.id)}
+function detail(){
+const i=S.inv.find(x=>x.id===S.id);if(!i)return home();
+const t=total(i),b=bal(i),isQ=i.type==='quote';
+const rows=i.items.map(x=>`<tr><td>${esc(x.d)}</td><td>${fmt(x.a)}</td></tr>`).join('');
+const share=wa(i.phone,`Salam ${i.client.split('—')[0].trim()}, here is your ${isQ?'quote':'invoice'} ${no(i.id)}: ${i.items.map(x=>x.d+' '+fmt(x.a)).join(', ')}. Total: ${fmt(t)}. Thank you!`);
+const rem=wa(i.phone,`Salam ${i.client.split('—')[0].trim()}, just a quick reminder regarding the remaining ${fmt(b)} for invoice ${no(i.id)}. Let me know when it suits you. Thank you!`);
+return`<div class="top"><button onclick="go('home')">← Back</button>${badge(i)}</div>
+<div class="paper">${BIZ?'<b style="font-size:18px">'+esc(BIZ)+'</b><br>':''}<b>${isQ?'QUOTE':'INVOICE'} ${no(i.id)}</b><div class="sub">${i.date}${isQ?'':' · due '+i.due}</div><p style="margin:10px 0 0"><b>${esc(i.client)}</b><br><span class="sub">${esc(i.phone)}</span></p>
+<table>${rows}</table><div class="tot"><b>Total</b><b>${fmt(t)}</b></div>${isQ?'':`<div class="tot"><span>Paid</span><span>${fmt(paid(i))}</span></div><div class="tot"><b>Remaining</b><b>${fmt(Math.max(0,b))}</b></div>`}</div>
+<div class="acts"><a class="btn pri" href="${share}" target="_blank" rel="noopener">Share on WhatsApp</a><button onclick="window.print()">Print / Save as PDF</button>
+${isQ?`<button onclick="toInv(${i.id})">Convert to invoice</button>`:b>0?`<div><label>Record a payment (cash, BaridiMob…)</label><div class="row"><input id="pay" type="number" inputmode="numeric" placeholder="${b}"><button class="pri" onclick="pay(${i.id})">Record</button></div></div><a class="btn" href="${rem}" target="_blank" rel="noopener">Send polite reminder</a>`:''}
+<button class="link" onclick="del(${i.id})">Delete</button></div>`}
+function pay(id){const i=S.inv.find(x=>x.id===id),v=parseFloat(document.getElementById('pay').value);if(!(v>0))return;i.pay.push(Math.min(v,bal(i)));save();render()}
+function toInv(id){const i=S.inv.find(x=>x.id===id);i.type='invoice';save();render()}
+function del(id){if(confirm('Delete this?')){S.inv=S.inv.filter(x=>x.id!==id);save();go('home')}}
+let PIN=null,BIZ='',OK=false,unlocked=false;
+const hp=p=>{let h=0;for(const ch of 'fdz'+p)h=(h*31+ch.charCodeAt(0))|0;return String(h)};
+function lp(){try{localStorage.setItem('_t','1');OK=true;PIN=localStorage.getItem('fdz_pin');BIZ=localStorage.getItem('fdz_biz')||''}catch(e){}}
+function lockView(){const s=!PIN;return`<div style="margin-top:12vh;text-align:center"><div style="font-size:44px">🧾</div><h1>FacturDZ</h1><p class="sub">${s?'Create a 4-digit PIN to protect your clients':'Enter your PIN'}</p>${s?'<input id="bz" placeholder="Your name or business" style="margin:8px 0">':''}<input id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="••••" style="text-align:center;font-size:24px;letter-spacing:8px" onkeydown="if(event.key==='Enter')unlock()"><div class="err" id="le"></div><div class="acts"><button class="btn pri" onclick="unlock()">${s?'Create &amp; open':'Open'}</button></div>${s?'':'<button class="link" onclick="forgot()">Forgot PIN?</button>'}<p class="sub">No account, no server, nothing to connect. It works offline.</p></div>`}
+function unlock(){const p=document.getElementById('pn').value,e=document.getElementById('le');if(!/^\d{4}$/.test(p)){e.textContent='Use exactly 4 digits.';return}
+if(!PIN){const b=document.getElementById('bz').value.trim();try{localStorage.setItem('fdz_pin',hp(p));localStorage.setItem('fdz_biz',b)}catch(x){}PIN=hp(p);BIZ=b;unlocked=true;render();return}
+if(hp(p)===PIN){unlocked=true;render()}else{e.textContent='Wrong PIN. Try again.'}}
+function forgot(){if(confirm('This erases ALL data on this device so you can start over. Continue?')){try{localStorage.clear()}catch(e){}PIN=null;BIZ='';S.inv=[];S.n=1;unlocked=false;render()}}
+function lock(){unlocked=false;S.view='home';render()}
+function pick(v){const i=S.inv.find(x=>x.client===v),p=document.getElementById('ph');if(i&&p&&!p.value)p.value=i.phone}
+function settings(){const d=JSON.stringify({inv:S.inv,n:S.n});return`<div class="top"><button onclick="go('home')">← Back</button><b>Settings</b><span></span></div><label>Your name / business (shown on invoices)</label><input value="${esc(BIZ)}" onchange="BIZ=this.value;try{localStorage.setItem('fdz_biz',BIZ)}catch(e){}"><h2>Backup</h2><p class="sub">Copy this text and keep it safe (for example, WhatsApp it to yourself). To restore, paste it below.</p><textarea id="bk" rows="4" readonly>${esc(d)}</textarea><div class="acts"><button onclick="copyBk()">Copy backup</button></div><label>Restore from backup</label><textarea id="rs" rows="3" placeholder="Paste backup here"></textarea><div class="err" id="re"></div><div class="acts"><button onclick="restore()">Restore</button><button onclick="if(confirm('Delete all demo clients?')){S.inv=[];S.n=1;save();go('home')}">Clear demo data</button></div>`}
+function copyBk(){const t=document.getElementById('bk');t.select();try{navigator.clipboard.writeText(t.value)}catch(e){try{document.execCommand('copy')}catch(x){}}}
+function restore(){const e=document.getElementById('re');try{const r=JSON.parse(document.getElementById('rs').value);if(!Array.isArray(r.inv))throw 0;S.inv=r.inv;S.n=r.n||r.inv.length+1;save();go('home')}catch(x){e.textContent='That backup text is not valid.'}}
+lp();unlocked=!OK;load();render();
+</script></body></html>
